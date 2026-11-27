@@ -1,0 +1,13 @@
+{
+  "name": "yunzai-ios-rank",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Yunzai iOS App Store 排行榜插件",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

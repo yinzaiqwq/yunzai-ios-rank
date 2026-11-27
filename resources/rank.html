@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App Store 排行榜</title>
+  <%
+    var totalCount = (list && list.length) ? list.length : 0;
+    var colCount = 1;
+    if (totalCount > 60) colCount = 3;
+    else if (totalCount > 25) colCount = 2;
+
+    var canvasWidth = colCount === 3 ? 2120 : (colCount === 2 ? 1480 : 960);
+    var columns = [];
+    if (colCount === 1) {
+      if (totalCount > 0) {
+        columns.push({ index: 1, cnNum: '壹', startRank: list[0].rank, endRank: list[totalCount - 1].rank, items: list });
+      }
+    } else {
+      var counts = [];
+      if (colCount === 3 && totalCount === 100) {
+        counts = [33, 34, 33];
+      } else {
+        var base = (totalCount / colCount) | 0;
+        var rem = totalCount % colCount;
+        for (var k = 0; k < colCount; k++) {
+          counts.push(base + (k < rem ? 1 : 0));
+        }
+      }
+      var cnNums = ['壹', '贰', '叁', '肆'];
+      var cursor = 0;
+      for (var c = 0; c < colCount; c++) {
+        var slice = list.slice(cursor, cursor + counts[c]);
+        cursor += counts[c];
+        if (slice.length > 0) {
+          columns.push({
+            index: c + 1,
+            cnNum: cnNums[c] || (c + 1),
+            startRank: slice[0].rank,
+            endRank: slice[slice.length - 1].rank,
+            items: slice
+          });
+        }
+      }
+    }
+    var resBase = _res_path;
+  %>
+  <style>
+    :root {
+      /* 萃取自《药屋少女·盛装猫猫》原画：松石青黛、朱砂花窗、鹅黄罗裙、紫晶星眸、凝脂宣白 */
+      --jade-950: #142a27;
+      --jade-900: #1b3b36;
+      --jade-800: #25524b;
+      --jade-700: #2e6b62;
+      --jade-600: #3b8277;
+      --jade-200: #bce0d9;
+      --jade-100: #e3f3ef;
+      --jade-50: #f3faf8;
+
+      --rouge-700: #a93238;
+      --rouge-600: #c8464c;
+      --rouge-500: #dd5c62;
+      --rouge-200: #f7c6c8;
+      --rouge-50: #fdf1f1;
+
+      --amber-800: #8c5808;
+      --amber-600: #d4911a;
+      --amber-400: #f2c14e;
+      --amber-100: #fef4d6;
+
+      --iris-700: #43417e;
+      --iris-200: #cbc9ec;
+      --iris-50: #f2f1fb;
+
+      --ink-main: #162825;
+      --ink-sub: #3c5753;
+      --ink-muted: #5c7873;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      width: <%= canvasWidth %>px;
+      font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--ink-main);
+      background: #eaf3ef;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    /* 外层古典青玉宣纸画布 */
+    .acg-canvas {
+      position: relative;
+      width: <%= canvasWidth %>px;
+      padding: 26px;
+      background-color: #ecf3ef;
+      background-image:
+        radial-gradient(circle at 6% 3%, rgba(46, 107, 98, 0.16) 0%, transparent 36%),
+        radial-gradient(circle at 95% 4%, rgba(200, 70, 76, 0.15) 0%, transparent 34%),
+        radial-gradient(circle at 50% 98%, rgba(212, 145, 26, 0.12) 0%, transparent 38%),
+        repeating-linear-gradient(
+          45deg,
+          rgba(255, 255, 255, 0.38) 0px,
+          rgba(255, 255, 255, 0.38) 2px,
+          transparent 2px,
+          transparent 18px
+        ),
+        linear-gradient(180deg, #e2efe9 0%, #f5f3ec 50%, #f9ecec 100%);
+    }
+
+    /* 主画卷容器（纯白底色让右上角猫猫原画无缝消融） */
+    .kusuriya-scroll {
+      position: relative;
+      background: #ffffff;
+      border-radius: 24px;
+      border: 2px solid #ffffff;
+      box-shadow:
+        0 18px 44px rgba(20, 42, 39, 0.12),
+        0 0 0 1.5px rgba(154, 198, 189, 0.72);
+      overflow: hidden;
+    }
+
+    /* 顶部织金翠锦压边条 */
+    .brocade-bar {
+      height: 8px;
+      width: 100%;
+      background: linear-gradient(
+        90deg,
+        #25524b 0%,
+        #3b8277 32%,
+        #e5b84b 54%,
+        #d95b60 78%,
+        #c8464c 100%
+      );
+    }
+
+    /* ================= 顶部盛装猫猫东方画舫 Hero 舞台 ================= */
+    .hero-stage {
+      position: relative;
+      height: <%= colCount === 1 ? '364px' : '448px' %>;
+      background:
+        radial-gradient(circle at 14% 20%, rgba(227, 243, 239, 0.75) 0%, transparent 44%),
+        radial-gradient(circle at 38% 88%, rgba(254, 244, 214, 0.55) 0%, transparent 40%),
+        linear-gradient(90deg, #f6faf8 0%, #fbfaf7 42%, #ffffff 60%, #ffffff 100%);
+      border-bottom: 2px solid #e2eee9;
+      overflow: hidden;
+    }
+
+    /* 左上背景隐约的中式团花窗格暗纹 SVG */
+    .hero-lattice-watermark {
+      position: absolute;
+      left: -36px;
+      top: -36px;
+      width: 280px;
+      height: 280px;
+      opacity: 0.065;
+      color: var(--rouge-600);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* 宽屏中景古典竖排诗笺题跋装饰（气韵衔接左标题与右立绘） */
+    .hero-poem-scroll {
+      position: absolute;
+      right: <%= colCount === 3 ? '436px' : '386px' %>;
+      top: 32px;
+      display: flex;
+      flex-direction: row-reverse;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px;
+      border-right: 2px solid rgba(200, 70, 76, 0.25);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .poem-col {
+      writing-mode: vertical-rl;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 3.5px;
+      line-height: 1.7;
+      color: rgba(46, 107, 98, 0.58);
+    }
+
+    .poem-seal-mini {
+      writing-mode: vertical-rl;
+      margin-top: 4px;
+      padding: 5px 3px;
+      border-radius: 4px;
+      border: 1.5px solid rgba(200, 70, 76, 0.55);
+      color: rgba(200, 70, 76, 0.78);
+      font-size: 10.5px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      line-height: 1.2;
+    }
+
+    /* 右侧盛装猫猫原画展示区（精确黄金比例，完整呈现花窗、腮红刷与鹅黄刺绣抹胸） */
+    .maomao-art-wrap {
+      position: absolute;
+      top: 0;
+      right: 12px;
+      width: <%= colCount === 1 ? '320px' : '392px' %>;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+      -webkit-mask-image: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(0, 0, 0, 0.42) 6%,
+        rgba(0, 0, 0, 0.88) 14%,
+        #000000 22%,
+        #000000 94%,
+        rgba(0, 0, 0, 0.4) 99%,
+        transparent 100%
+      );
+      mask-image: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(0, 0, 0, 0.42) 6%,
+        rgba(0, 0, 0, 0.88) 14%,
+        #000000 22%,
+        #000000 94%,
+        rgba(0, 0, 0, 0.4) 99%,
+        transparent 100%
+      );
+    }
+
+    .maomao-art {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      display: block;
+    }
+
+    /* Hero 左侧信息与三甲华裳台 */
+    .hero-content {
+      position: relative;
+      z-index: 3;
+      height: 100%;
+      padding: <%= colCount === 1 ? '30px 34px 28px' : '32px 40px 30px' %>;
+      padding-right: <%= colCount === 1 ? '336px' : '420px' %>;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hero-header-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 顶部翠玉牌与朱砂小印 */
+    .eyebrow-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .jade-plaque {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #25524b 0%, #35756b 100%);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      box-shadow: 0 4px 12px rgba(37, 82, 75, 0.22);
+    }
+
+    .cinnabar-seal {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 11px;
+      border-radius: 6px;
+      background: #c8464c;
+      color: #fffdf9;
+      border: 1.5px solid #a93238;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+      font-size: 12.5px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+    }
+
+    /* 主标题行 */
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-top: 2px;
+    }
+
+    .hero-title {
+      font-size: <%= colCount === 1 ? '34px' : '44px' %>;
+      font-weight: 900;
+      line-height: 1.16;
+      letter-spacing: 1px;
+      color: var(--jade-950);
+      text-shadow: 0 2px 0 #ffffff;
+    }
+
+    /* 东方古典菱花分割饰线 */
+    .floral-rule {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .floral-line-jade {
+      width: 76px;
+      height: 4px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #25524b, #4ba395);
+    }
+
+    .floral-diamond {
+      width: 8px;
+      height: 8px;
+      background: #c8464c;
+      transform: rotate(45deg);
+    }
+
+    .floral-line-gold {
+      width: 34px;
+      height: 4px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #e5b84b, #f4d35e);
+    }
+
+    .hero-subtitle {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--ink-sub);
+      letter-spacing: 0.4px;
+    }
+
+    /* 榜单范围与日期锦囊组 */
+    .meta-sachets {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    .sachet-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-size: 14.5px;
+      font-weight: 800;
+      background: #ffffff;
+      box-shadow: 0 3px 10px rgba(20, 42, 39, 0.06);
+    }
+
+    .sachet-pill.jade {
+      border: 1.5px solid #7fc0b5;
+      color: #1f524a;
+      background: #f4fbf9;
+    }
+
+    .sachet-pill.rouge {
+      border: 1.5px solid #efa3a7;
+      color: #a93238;
+      background: #fff7f7;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 多栏模式下左下方：三甲魁首（状元/榜眼/探花）华裳殿堂横卡 */
+    .podium-deck {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      max-width: <%= colCount === 3 ? '1420px' : '960px' %>;
+      margin-top: 8px;
+    }
+
+    .podium-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      padding: 13px 15px;
+      border-radius: 16px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    .podium-card.rank-1 {
+      background: linear-gradient(135deg, #fffdf5 0%, #fef3cc 100%);
+      border: 2px solid #e8b647;
+      box-shadow: 0 6px 16px rgba(212, 145, 26, 0.14);
+    }
+
+    .podium-card.rank-2 {
+      background: linear-gradient(135deg, #f6fcfa 0%, #dff2ed 100%);
+      border: 2px solid #6cb8ab;
+      box-shadow: 0 6px 16px rgba(46, 107, 98, 0.12);
+    }
+
+    .podium-card.rank-3 {
+      background: linear-gradient(135deg, #fff9f9 0%, #fde4e5 100%);
+      border: 2px solid #ec999e;
+      box-shadow: 0 6px 16px rgba(200, 70, 76, 0.12);
+    }
+
+    .podium-avatar-wrap {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      border-radius: 14px;
+      padding: 2.5px;
+      flex-shrink: 0;
+    }
+
+    .rank-1 .podium-avatar-wrap { background: linear-gradient(135deg, #f59e0b, #fbbf24); }
+    .rank-2 .podium-avatar-wrap { background: linear-gradient(135deg, #25524b, #4ba395); }
+    .rank-3 .podium-avatar-wrap { background: linear-gradient(135deg, #c8464c, #f28b82); }
+
+    .podium-avatar {
+      width: 100%;
+      height: 100%;
+      border-radius: 11.5px;
+      object-fit: cover;
+      display: block;
+      background: #ffffff;
+    }
+
+    .podium-detail {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .podium-badge-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .podium-title-seal {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 900;
+      color: #ffffff;
+      letter-spacing: 0.5px;
+    }
+
+    .rank-1 .podium-title-seal { background: linear-gradient(135deg, #c97f10, #e5a928); }
+    .rank-2 .podium-title-seal { background: linear-gradient(135deg, #235850, #3b8277); }
+    .rank-3 .podium-title-seal { background: linear-gradient(135deg, #b83a40, #df6268); }
+
+    .podium-trend {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink-sub);
+    }
+
+    .podium-app-title {
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--ink-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .podium-app-artist {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ================= 古典回纹花窗中腰过渡栏 ================= */
+    .lattice-divider {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 32px;
+      background: linear-gradient(90deg, #ebf5f2 0%, #f8f5ee 50%, #fdedee 100%);
+      border-bottom: 1.5px solid #d8eae5;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--jade-800);
+      letter-spacing: 1px;
+    }
+
+    .petal-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .petal-dots i {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      transform: rotate(45deg);
+      border-radius: 1.5px;
+      background: #3b8277;
+    }
+
+    .petal-dots i:nth-child(2) { background: #e5b84b; }
+    .petal-dots i:nth-child(3) { background: #d95b60; }
+    .petal-dots i:nth-child(4) { background: #6b68a8; }
+
+    /* ================= 多栏画卷列表区 ================= */
+    .columns-grid {
+      display: grid;
+      grid-template-columns: repeat(<%= columns.length %>, minmax(0, 1fr));
+      gap: 18px;
+      padding: 18px 20px 22px;
+      background: linear-gradient(180deg, #f9fcfa 0%, #fcfaf6 55%, #fdf8f8 100%);
+    }
+
+    .rank-column {
+      background: #ffffff;
+      border-radius: 18px;
+      border: 1.5px solid #d5e8e3;
+      box-shadow: 0 4px 16px rgba(20, 42, 39, 0.04);
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 分卷顶栏（卷壹 / 卷贰 / 卷叁） */
+    .col-scroll-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px 10px;
+      border-bottom: 1.5px dashed #d5e8e3;
+      margin-bottom: 8px;
+    }
+
+    .col-scroll-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--jade-800);
+      letter-spacing: 0.6px;
+    }
+
+    .col-scroll-dot {
+      width: 8px;
+      height: 8px;
+      transform: rotate(45deg);
+      background: var(--rouge-600);
+    }
+
+    .col-range-tag {
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: var(--jade-100);
+      border: 1px solid var(--jade-200);
+      color: var(--jade-800);
+      font-family: "JetBrains Mono", "PingFang SC", sans-serif;
+      font-size: 12.5px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 列标题栏 */
+    .table-header {
+      display: flex;
+      align-items: center;
+      padding: 9px 10px;
+      margin-bottom: 6px;
+      border-radius: 10px;
+      background: #eef7f4;
+      border: 1px solid #d5e8e3;
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--jade-900);
+      letter-spacing: 0.5px;
+    }
+
+    .th-rank { width: 64px; text-align: center; flex-shrink: 0; }
+    .th-app { flex: 1; padding-left: 8px; }
+    .th-cat { width: 76px; text-align: center; flex-shrink: 0; }
+    .th-sub { width: 60px; text-align: center; flex-shrink: 0; }
+    .th-change { width: 82px; text-align: center; flex-shrink: 0; }
+
+    /* 每一行条目（清晰大字号 + 温润对比色） */
+    .row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 12px;
+      margin-bottom: 4px;
+      border: 1px solid transparent;
+    }
+
+    .row:last-child {
+      margin-bottom: 0;
+    }
+
+    .row.odd-row {
+      background: #ffffff;
+      border-color: #f0f6f4;
+    }
+
+    .row.even-row {
+      background: #f6fbf9;
+      border-color: #e4f1ed;
+    }
+
+    /* 列表内原位保留的 TOP 1 / 2 / 3 特装行（鹅黄鎏金 / 松石青玉 / 胭脂牡丹） */
+    .row.top1-row {
+      padding: 10px 10px;
+      margin-bottom: 6px;
+      background: linear-gradient(90deg, #fffbeb 0%, #fef3cd 45%, #fffdf8 100%);
+      border: 1.5px solid #e8b647;
+      box-shadow: 0 4px 12px rgba(212, 145, 26, 0.11);
+    }
+
+    .row.top1-row::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 7px;
+      bottom: 7px;
+      width: 4px;
+      border-radius: 0 4px 4px 0;
+      background: #d4911a;
+    }
+
+    .row.top2-row {
+      padding: 10px 10px;
+      margin-bottom: 6px;
+      background: linear-gradient(90deg, #eef9f6 0%, #dcf1ec 45%, #fafefd 100%);
+      border: 1.5px solid #6cb8ab;
+      box-shadow: 0 4px 12px rgba(46, 107, 98, 0.09);
+    }
+
+    .row.top2-row::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 7px;
+      bottom: 7px;
+      width: 4px;
+      border-radius: 0 4px 4px 0;
+      background: #2e6b62;
+    }
+
+    .row.top3-row {
+      padding: 10px 10px;
+      margin-bottom: 7px;
+      background: linear-gradient(90deg, #fff4f4 0%, #fde3e4 45%, #fffbfb 100%);
+      border: 1.5px solid #ec999e;
+      box-shadow: 0 4px 12px rgba(200, 70, 76, 0.09);
+    }
+
+    .row.top3-row::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 7px;
+      bottom: 7px;
+      width: 4px;
+      border-radius: 0 4px 4px 0;
+      background: #c8464c;
+    }
+
+    /* 排名徽章 */
+    .rank-cell {
+      width: 64px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 50px;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 8px;
+      font-family: "JetBrains Mono", "Lato", sans-serif;
+      font-size: 15.5px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--jade-900);
+      background: #eaf3f0;
+      border: 1px solid #cfe3dd;
+    }
+
+    .rank-badge.top10 {
+      color: #1c524a;
+      background: #dcf0eb;
+      border-color: #93cbc0;
+    }
+
+    .rank-badge.top1 {
+      min-width: 56px;
+      height: 33px;
+      font-size: 16.5px;
+      color: #ffffff;
+      background: linear-gradient(135deg, #df9a1e 0%, #b87309 100%);
+      border: 1px solid #f0be49;
+      box-shadow: 0 3px 8px rgba(184, 115, 9, 0.28);
+    }
+
+    .rank-badge.top2 {
+      min-width: 56px;
+      height: 33px;
+      font-size: 16.5px;
+      color: #ffffff;
+      background: linear-gradient(135deg, #357a70 0%, #21524b 100%);
+      border: 1px solid #62ad9f;
+      box-shadow: 0 3px 8px rgba(33, 82, 75, 0.26);
+    }
+
+    .rank-badge.top3 {
+      min-width: 56px;
+      height: 33px;
+      font-size: 16.5px;
+      color: #ffffff;
+      background: linear-gradient(135deg, #d85359 0%, #ad3238 100%);
+      border: 1px solid #ee8c91;
+      box-shadow: 0 3px 8px rgba(173, 50, 56, 0.25);
+    }
+
+    /* 应用图标与名称区 */
+    .app-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding-left: 6px;
+      padding-right: 8px;
+    }
+
+    .icon-frame {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      padding: 2px;
+      background: #ffffff;
+      border: 1px solid #d2e4df;
+      box-shadow: 0 2px 6px rgba(20, 42, 39, 0.08);
+      flex-shrink: 0;
+    }
+
+    .top1-row .icon-frame {
+      width: 50px;
+      height: 50px;
+      background: linear-gradient(135deg, #fae08c, #d4911a);
+      border: none;
+    }
+
+    .top2-row .icon-frame {
+      width: 48px;
+      height: 48px;
+      background: linear-gradient(135deg, #9fd8cd, #2e6b62);
+      border: none;
+    }
+
+    .top3-row .icon-frame {
+      width: 48px;
+      height: 48px;
+      background: linear-gradient(135deg, #f7b6b9, #c8464c);
+      border: none;
+    }
+
+    .app-icon {
+      width: 100%;
+      height: 100%;
+      border-radius: 10px;
+      object-fit: cover;
+      display: block;
+      background: #eef5f3;
+    }
+
+    .app-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .app-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .app-name {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.25;
+      color: var(--ink-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top1-row .app-name { font-size: 18px; color: #6e4204; }
+    .top2-row .app-name { font-size: 17.5px; color: #163d37; }
+    .top3-row .app-name { font-size: 17.5px; color: #7a1c21; }
+
+    .court-tag {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 1px 7px;
+      border-radius: 5px;
+      letter-spacing: 0.5px;
+    }
+
+    .court-tag.gold { background: #fef3c7; color: #8c5205; border: 1px solid #ebb746; }
+    .court-tag.jade { background: #dff2ed; color: #1d524a; border: 1px solid #7ec2b5; }
+    .court-tag.rouge { background: #fde4e5; color: #9c242a; border: 1px solid #ed979c; }
+
+    .app-desc {
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      color: var(--ink-sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 分类锦签列 */
+    .cat-cell {
+      width: 76px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .cat-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      max-width: 74px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cat-pill.cat-game {
+      background: var(--jade-100);
+      color: #1c544b;
+      border: 1px solid #a2d4ca;
+    }
+
+    .cat-pill.cat-app {
+      background: var(--iris-50);
+      color: var(--iris-700);
+      border: 1px solid var(--iris-200);
+    }
+
+    /* 类目排名列 */
+    .sub-cell {
+      width: 60px;
+      text-align: center;
+      font-family: "JetBrains Mono", "Lato", sans-serif;
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--jade-900);
+      flex-shrink: 0;
+    }
+
+    /* 升降变化列 */
+    .change-cell {
+      width: 82px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .change-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-width: 68px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .change-up {
+      background: #dff6e8;
+      color: #146337;
+      border: 1px solid #8ad8ac;
+    }
+
+    .change-down {
+      background: #fee5e6;
+      color: #9e1c26;
+      border: 1px solid #f5a3a9;
+    }
+
+    .change-flat {
+      background: #e6f0f9;
+      color: #1f507a;
+      border: 1px solid #9ec4e6;
+    }
+
+    /* 底部药屋绘卷落款栏 */
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 15px 32px;
+      background: linear-gradient(90deg, #eaf4f0 0%, #f7f4ec 50%, #fdedee 100%);
+      border-top: 1.5px solid #d5e8e3;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--jade-900);
+    }
+
+    .footer-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--jade-800);
+      letter-spacing: 0.8px;
+    }
+
+    .footer-seal {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 4px;
+      background: #c8464c;
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 900;
+    }
+
+    .footer-meta {
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-sub);
+    }
+  </style>
+</head>
+<body>
+  <div class="acg-canvas" id="container">
+    <div class="kusuriya-scroll">
+      <div class="brocade-bar"></div>
+
+      <!-- 顶部盛装猫猫东方花窗画舫舞台 -->
+      <div class="hero-stage">
+        <!-- 雕花圆窗暗纹装饰 -->
+        <svg class="hero-lattice-watermark" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true">
+          <circle cx="100" cy="100" r="92"/>
+          <circle cx="100" cy="100" r="78"/>
+          <line x1="22" y1="70" x2="178" y2="70"/>
+          <line x1="22" y1="130" x2="178" y2="130"/>
+          <line x1="70" y1="22" x2="70" y2="178"/>
+          <line x1="130" y1="22" x2="130" y2="178"/>
+          <rect x="70" y="70" width="60" height="60" rx="6"/>
+        </svg>
+
+        <!-- 右侧盛装猫猫高清原画 -->
+        <div class="maomao-art-wrap">
+          <img class="maomao-art" src="<%= resBase %>ios-rank/maomao.jpg" alt="Maomao">
+        </div>
+
+        <% if (colCount === 3) { %>
+        <div class="hero-poem-scroll" aria-hidden="true">
+          <span class="poem-col">朱窗映牡丹 · 翠黛点绛唇</span>
+          <span class="poem-col">百戏争魁首 · 金榜纪芳辰</span>
+          <span class="poem-seal-mini">华裳雅集</span>
+        </div>
+        <% } %>
+
+        <div class="hero-content">
+          <div class="hero-header-group">
+            <div class="eyebrow-row">
+              <div class="jade-plaque">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 2C13.5 7 17 10.5 22 12C17 13.5 13.5 17 12 22C10.5 17 7 13.5 2 12C7 10.5 10.5 7 12 2Z"/>
+                </svg>
+                <span>翠黛华裳 · 苹果商店芳名录</span>
+              </div>
+              <span class="cinnabar-seal">御览金榜</span>
+            </div>
+
+            <div class="title-row">
+              <div class="hero-title"><%= title %></div>
+            </div>
+
+            <div class="floral-rule">
+              <span class="floral-line-jade"></span>
+              <span class="floral-diamond"></span>
+              <span class="floral-line-gold"></span>
+            </div>
+
+            <div class="hero-subtitle">采撷 App Store 实时流转数据 · 谨录热门应用与手游席次</div>
+
+            <div class="meta-sachets">
+              <div class="sachet-pill jade">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9L12 2Z"/>
+                </svg>
+                <span>榜单范围：TOP <%= limit %></span>
+              </div>
+              <div class="sachet-pill rouge">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+                <span>榜单日期：<%= date %></span>
+              </div>
+            </div>
+          </div>
+
+          <% if (colCount >= 2 && list.length >= 3) { %>
+          <%
+            var sealTitles = ['状元 · 魁首', '榜眼 · 次席', '探花 · 叁席'];
+          %>
+          <div class="podium-deck">
+            <% for (var p = 0; p < 3; p++) { var topApp = list[p]; %>
+            <div class="podium-card rank-<%= p + 1 %>">
+              <div class="podium-avatar-wrap">
+                <img class="podium-avatar" src="<%= topApp.icon %>" alt="">
+              </div>
+              <div class="podium-detail">
+                <div class="podium-badge-line">
+                  <span class="podium-title-seal"><%= sealTitles[p] %></span>
+                  <span class="podium-trend">#<%= topApp.rank %> · <%= topApp.changeText %></span>
+                </div>
+                <div class="podium-app-title"><%= topApp.name %></div>
+                <div class="podium-app-artist"><%= topApp.artist %></div>
+              </div>
+            </div>
+            <% } %>
+          </div>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="lattice-divider">
+        <span>❖ 华裳百草笺 · 实时排行席次总览（共收录 <%= totalCount %> 席）</span>
+        <span class="petal-dots"><i></i><i></i><i></i><i></i></span>
+      </div>
+
+      <!-- 多栏分卷榜单（严格保持原排名 #1 ~ #N 顺位不变） -->
+      <div class="columns-grid">
+        <% columns.forEach(function(col) { %>
+        <div class="rank-column">
+          <% if (columns.length > 1) { %>
+          <div class="col-scroll-head">
+            <span class="col-scroll-title">
+              <span class="col-scroll-dot"></span>
+              <span>卷<%= col.cnNum %> · 芳名录</span>
+            </span>
+            <span class="col-range-tag">第 <%= col.startRank %> — <%= col.endRank %> 名</span>
+          </div>
+          <% } %>
+
+          <div class="table-header">
+            <div class="th-rank">总榜</div>
+            <div class="th-app">应用</div>
+            <div class="th-cat">分类</div>
+            <div class="th-sub">类目排名</div>
+            <div class="th-change">变化</div>
+          </div>
+
+          <% col.items.forEach(function(app, idx) { %>
+          <%
+            var rowCls = (idx % 2 === 0) ? 'odd-row' : 'even-row';
+            if (app.rank === 1) rowCls = 'top1-row';
+            else if (app.rank === 2) rowCls = 'top2-row';
+            else if (app.rank === 3) rowCls = 'top3-row';
+
+            var badgeCls = '';
+            if (app.rank === 1) badgeCls = 'top1';
+            else if (app.rank === 2) badgeCls = 'top2';
+            else if (app.rank === 3) badgeCls = 'top3';
+            else if (app.rank <= 10) badgeCls = 'top10';
+
+            var isGame = (app.category && app.category.indexOf('游戏') !== -1);
+          %>
+          <div class="row <%= rowCls %>">
+            <div class="rank-cell">
+              <div class="rank-badge <%= badgeCls %>">
+                <% if (app.rank === 1) { %>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M3 18h18v2H3v-2zm0-2l2-9 5 4 2-6 2 6 5-4 2 9H3z"/>
+                </svg>
+                <% } else if (app.rank === 2 || app.rank === 3) { %>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 2C13.6 7.4 16.6 10.4 22 12C16.6 13.6 13.6 16.6 12 22C10.4 16.6 7.4 13.6 2 12C7.4 10.4 10.4 7.4 12 2Z"/>
+                </svg>
+                <% } %>
+                <span>#<%= app.rank %></span>
+              </div>
+            </div>
+
+            <div class="app-info">
+              <div class="icon-frame">
+                <img class="app-icon" src="<%= app.icon %>" alt="">
+              </div>
+              <div class="app-text">
+                <div class="app-name-row">
+                  <div class="app-name"><%= app.name %></div>
+                  <% if (app.rank === 1) { %>
+                  <span class="court-tag gold">状元</span>
+                  <% } else if (app.rank === 2) { %>
+                  <span class="court-tag jade">榜眼</span>
+                  <% } else if (app.rank === 3) { %>
+                  <span class="court-tag rouge">探花</span>
+                  <% } %>
+                </div>
+                <div class="app-desc"><%= app.artist %></div>
+              </div>
+            </div>
+
+            <div class="cat-cell">
+              <span class="cat-pill <%= isGame ? 'cat-game' : 'cat-app' %>"><%= app.category %></span>
+            </div>
+
+            <div class="sub-cell"><%= app.subRank %></div>
+
+            <div class="change-cell">
+              <span class="change-pill <%= app.changeClass %>">
+                <% if (app.changeClass === 'change-up') { %>
+                <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                  <path d="M6 2L11 9H1L6 2Z"/>
+                </svg>
+                <% } else if (app.changeClass === 'change-down') { %>
+                <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                  <path d="M6 10L1 3H11L6 10Z"/>
+                </svg>
+                <% } else { %>
+                <svg width="9" height="9" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                  <path d="M6 1L11 6L6 11L1 6L6 1Z"/>
+                </svg>
+                <% } %>
+                <span><%= app.changeText %></span>
+              </span>
+            </div>
+          </div>
+          <% }); %>
+        </div>
+        <% }); %>
+      </div>
+
+      <div class="footer">
+        <div class="footer-brand">
+          <span class="footer-seal">薬屋</span>
+          <span>翠黛朱窗 · App Store 华裳芳名录</span>
+        </div>
+        <div class="footer-meta">数据源 Apple iTunes RSS Feed · 生成时间 <%= time %></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
