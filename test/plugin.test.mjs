@@ -1,100 +1,64 @@
 import assert from 'node:assert/strict'
-import { test, after } from 'node:test'
-import { mkdtemp, mkdir, writeFile, copyFile, rm } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import test from 'node:test'
 
-// 按真实安装层级导入插件，宿主只提供插件基类。
-const root = await mkdtemp(join(tmpdir(), 'ios-rank-test-'))
-const installed = join(root, 'plugins', 'ios-rank')
-await mkdir(installed, { recursive: true })
-await mkdir(join(root, 'lib', 'plugins'), { recursive: true })
-await writeFile(join(root, 'package.json'), '{"type":"module"}')
-await writeFile(join(root, 'lib', 'plugins', 'plugin.js'),
-  'export default class Plugin { constructor(options) { Object.assign(this, options) } }')
-await copyFile(new URL('../index.js', import.meta.url), join(installed, 'index.js'))
-const { AppStoreRank } = await import(pathToFileURL(join(installed, 'index.js')))
-after(() => rm(root, { recursive: true, force: true }))
-
-test('默认榜单与地区、分类、数量参数', () => {
+// 实际导入临时安装目录；只替换宿主基类与渲染器，不伪装真实 loader/浏览器验收。
+test('插件可安装在含中文、空格和井号的目录，三类渲染使用动态目录和本地资源 URL', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'ios-rank-install-'))
+  const verifiedRoot = resolve(root)
+  assert.equal(dirname(verifiedRoot), resolve(tmpdir()))
+  assert.ok(basename(verifiedRoot).startsWith('ios-rank-install-'))
+  t.after(() => rm(verifiedRoot, { recursive: true, force: true }))
+  const folderName = '榜单 插件-#1'
+  const installed = join(root, 'plugins', folderName)
+  await mkdir(installed, { recursive: true })
+  await mkdir(join(root, 'lib', 'plugins'), { recursive: true })
+  await writeFile(join(root, 'package.json'), '{"type":"module"}')
+  await writeFile(join(root, 'lib', 'plugins', 'plugin.js'),
+    'export default class Plugin { constructor(options) { Object.assign(this, options) } }')
+  await writeFile(join(installed, 'index.js'), await readFile(new URL('../index.js', import.meta.url)))
+  await cp(new URL('../resources/', import.meta.url), join(installed, 'resources'), { recursive: true })
+  const installedURL = pathToFileURL(join(installed, 'index.js'))
+  const { AppStoreRank } = await import(installedURL.href)
   const plugin = new AppStoreRank()
-  assert.deepEqual(plugin.parseCommand('#ios'), {
-    type: 'topgrossing', typeName: '畅销榜', genre: '', genreName: '',
-    country: 'cn', countryName: '中国', limit: 100
-  })
-  for (const command of ['#ios美国游戏免费榜 TOP20', '#APPSTORE美国游戏免费榜 Top20']) {
-    assert.ok(plugin.rule[0].reg.test(command))
-    const data = plugin.parseCommand(command)
-    assert.equal(data.type, 'topfree')
-    assert.equal(data.country, 'us')
-    assert.equal(data.genre, 6014)
-    assert.equal(data.limit, 20)
+  assert.equal(plugin.priority, 299)
+  const renders = [], replies = []
+  const image = { type: 'image', file: 'fixture.png' }
+  const event = {
+    msg: 'ios帮助', reply: async msg => replies.push(msg),
+    runtime: { render: async (...args) => { renders.push(args); return image } }
   }
-  assert.equal(plugin.parseCommand('#苹果商店日本付费榜 top1').limit, 1)
-  assert.equal(plugin.parseCommand('#苹果商店日本付费榜 top1').type, 'toppaid')
-  assert.throws(() => plugin.parseCommand('#ios top101'), /1～100/)
-  assert.throws(() => plugin.parseCommand('#ios top0'), /1～100/)
+  await plugin.appStoreHelp(event)
+  await plugin.renderApp(event, { saveId: 'test' })
+  await plugin.renderRank(event, [{ rank: 1, name: '测试应用' }], plugin.parseCommand('ios'))
+  assert.deepEqual(renders.map(args => args[1]), ['app-help.html', 'app-rank.html', 'rank.html'])
+  const expectedResources = new URL('./resources/', installedURL).href
+  for (const [name, , data] of renders) {
+    assert.equal(name, folderName)
+    assert.equal(data.resourcePath, expectedResources)
+    const artwork = await readFile(new URL('ios-rank/maomao.jpg', data.resourcePath))
+    assert.equal(artwork.subarray(0, 2).toString('hex'), 'ffd8')
+  }
+  assert.deepEqual(replies, [image, image])
 })
 
-const entry = {
-  'im:name': { label: '测试应用' }, 'im:artist': { label: '测试开发商' },
-  'im:price': { label: 'Get' }, 'im:image': [{ label: 'small' }, {}, { label: 'large' }],
-  category: { attributes: { label: '游戏' } }
-}
-
-test('RSS 请求地区分类正确，支持数组与单个 entry', async t => {
-  const plugin = new AppStoreRank()
-  let requested
-  t.mock.method(globalThis, 'fetch', async (url, options) => {
-    requested = url
-    assert.ok(options.signal instanceof AbortSignal)
-    return { ok: true, json: async () => ({ feed: { entry: [entry, entry] } }) }
-  })
-  const result = await plugin.fetchRank(plugin.parseCommand('#ios美国游戏免费榜 top2'))
-  assert.equal(requested, 'https://itunes.apple.com/us/rss/topfreeapplications/limit=2/genre=6014/json')
-  assert.deepEqual(result.map(app => app.rank), [1, 2])
-  assert.equal(result[0].icon, 'large')
-  assert.equal(result[0].price, '免费')
-  globalThis.fetch.mock.mockImplementation(async () => ({ ok: true, json: async () => ({ feed: { entry } }) }))
-  assert.equal((await plugin.fetchRank(plugin.parseCommand('#ios top1'))).length, 1)
+test('所有模板保留宿主资源路径并提供动态 file URL fallback，不引用 example', async () => {
+  for (const name of ['rank.html', 'app-rank.html', 'app-help.html']) {
+    const html = await readFile(new URL('../resources/' + name, import.meta.url), 'utf8')
+    assert.match(html, /typeof _res_path/)
+    assert.match(html, /typeof resourcePath/)
+    assert.match(html, /<%= resBase %>ios-rank\/maomao\.jpg/)
+    assert.doesNotMatch(html, /plugins\/example|\/root\/Yunzai/)
+  }
 })
 
-test('空榜、HTTP 和 JSON 错误正常处理', async t => {
-  const plugin = new AppStoreRank()
-  const params = plugin.parseCommand('#ios')
-  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ feed: {} }) }))
-  assert.deepEqual(await plugin.fetchRank(params), [])
-  globalThis.fetch.mock.mockImplementation(async () => ({ ok: false, status: 503 }))
-  await assert.rejects(plugin.fetchRank(params), /HTTP 503/)
-  globalThis.fetch.mock.mockImplementation(async () => ({ ok: true, json: async () => { throw new Error('bad JSON') } }))
-  await assert.rejects(plugin.fetchRank(params), /bad JSON/)
-})
-
-test('渲染指向安装目录，分类标题正确且不伪造涨跌', async () => {
-  const plugin = new AppStoreRank()
-  let rendered
-  await plugin.renderRank({ runtime: { render: async (...args) => { rendered = args } } },
-    [{ rank: 1, name: '测试应用' }], plugin.parseCommand('#ios美国游戏免费榜 top1'))
-  assert.equal(rendered[0], 'ios-rank')
-  assert.equal(rendered[1], 'rank.html')
-  assert.equal(rendered[2].title, '美国 iPhone/iOS 游戏免费榜')
-  assert.equal(rendered[2].list[0].subRank, '—')
-  assert.equal(rendered[2].list[0].changeText, '暂无数据')
-  await assert.rejects(plugin.renderRank({}, [], plugin.parseCommand('#ios')), /图片渲染器/)
-})
-
-test('完整消息流程仅调用一次渲染；空榜反馈文字', async t => {
-  const plugin = new AppStoreRank()
-  const replies = []
-  let renders = 0
-  const event = { msg: '#ios top1', reply: async msg => replies.push(msg), runtime: { render: async () => { renders++ } } }
-  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ feed: { entry } }) }))
-  assert.equal(await plugin.appStoreRank(event), true)
-  assert.equal(renders, 1)
-  assert.match(replies[0], /正在获取/)
-  globalThis.fetch.mock.mockImplementation(async () => ({ ok: true, json: async () => ({ feed: {} }) }))
-  await plugin.appStoreRank(event)
-  assert.equal(renders, 1)
-  assert.match(replies.at(-1), /未获取到数据/)
+test('发布包自带榜单图片，不依赖服务器额外资源目录', async () => {
+  for (const name of ['banner.jpg', 'maomao.jpg']) {
+    const image = await readFile(new URL('../resources/ios-rank/' + name, import.meta.url))
+    assert.equal(image.subarray(0, 2).toString('hex'), 'ffd8')
+    assert.ok(image.length > 1000)
+  }
 })

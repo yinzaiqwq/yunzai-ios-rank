@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %></title>
+  <%
+    var resBase = (typeof _res_path !== 'undefined' && _res_path) ? _res_path : (typeof resourcePath !== 'undefined' ? resourcePath : '');
+  %>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { width: 1000px; color: #162825; background: #ecf3ef; font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; -webkit-font-smoothing: antialiased; }
+    .canvas { width: 1000px; padding: 28px; background: radial-gradient(circle at 4% 4%, rgba(46,107,98,.16), transparent 40%), radial-gradient(circle at 100% 100%, rgba(200,70,76,.12), transparent 44%), repeating-linear-gradient(45deg, rgba(255,255,255,.34) 0px, rgba(255,255,255,.34) 2px, transparent 2px, transparent 19px), linear-gradient(150deg, #e5f1eb, #f6f3eb 62%, #f9ecec); }
+    .scroll { background: #fff; border: 2px solid #fff; border-radius: 24px; overflow: hidden; box-shadow: 0 16px 40px rgba(20,42,39,.1), 0 0 0 1.5px rgba(154,198,189,.7); }
+    .brocade { height: 8px; background: linear-gradient(90deg, #25524b, #3b8277 35%, #e5b84b 58%, #d95b60 80%, #c8464c); }
+    .hero { position: relative; min-height: 206px; padding: 28px 30px 26px; background: linear-gradient(100deg, #f2f8f5, #fbfaf7 63%, #fff); }
+    .art { position: absolute; right: 0; top: 0; width: 238px; height: 100%; object-fit: cover; object-position: center 23%; opacity: .88; -webkit-mask-image: linear-gradient(90deg, transparent, #000 36%); mask-image: linear-gradient(90deg, transparent, #000 36%); }
+    .hero-content { position: relative; max-width: 650px; }
+    .eyebrow { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .plaque { padding: 5px 13px; border-radius: 999px; background: #25524b; color: #fff; font-size: 13px; font-weight: 800; letter-spacing: 1px; }
+    .seal { padding: 3px 8px; border: 1.5px solid #a93238; border-radius: 5px; background: #c8464c; color: #fff; font-size: 11px; letter-spacing: 2px; font-weight: 800; }
+    h1 { color: #1b3b36; font-size: 41px; line-height: 1.3; letter-spacing: 1px; overflow-wrap: anywhere; }
+    .subtitle { margin-top: 9px; color: #5c7873; font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
+    .main { padding: 22px 28px 24px; border-top: 1.5px solid #d8eae5; background: linear-gradient(180deg, #fbfcf9, #fff9f7); }
+    .groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .section { min-width: 0; padding: 18px 20px 17px; border-radius: 17px; background: #fff; border: 1.5px solid #bddbd3; }
+    .section:nth-child(2n) { border-color: #e9c8c4; background: linear-gradient(145deg, #fff, #fff8f5); }
+    .section:nth-child(n+3) { grid-column: 1 / -1; }
+    .section:nth-child(n+3) .commands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+    .section-title { display: flex; align-items: center; gap: 9px; padding-bottom: 11px; margin-bottom: 12px; border-bottom: 1px dashed #d5e8e3; }
+    .number { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 7px; background: #e3f3ef; color: #25524b; font-size: 13px; font-weight: 900; }
+    .section:nth-child(2n) .number { background: #fde9e7; color: #a93238; }
+    .section h2 { color: #25524b; font-size: 18px; line-height: 1.5; letter-spacing: .5px; }
+    .command-row { min-width: 0; margin-bottom: 11px; }
+    .command-row:last-child { margin-bottom: 0; }
+    .command { display: block; color: #25524b; font-size: 18px; line-height: 1.6; font-weight: 800; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .description { color: #5c7873; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+    .options { margin-top: 18px; padding: 17px 19px; border: 1px solid #d5e8e3; border-radius: 15px; background: rgba(255,255,255,.9); }
+    .option-line { display: flex; align-items: flex-start; gap: 14px; }
+    .option-line + .option-line { margin-top: 13px; }
+    .option-label { width: 44px; flex-shrink: 0; padding-top: 3px; color: #3c5753; font-size: 14px; font-weight: 800; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; min-width: 0; flex: 1; }
+    .chip { display: inline-block; padding: 3px 9px; color: #25524b; background: #eef7f3; border: 1px solid #d5e8e3; border-radius: 6px; font-size: 12px; line-height: 1.6; }
+    .option-line:nth-child(2) .chip { color: #8c5808; background: #fff9e9; border-color: #f1e3b9; }
+    .tips { margin-top: 17px; padding: 15px 18px; border-radius: 13px; border: 1px solid #f1dfa8; background: #fef8e9; }
+    .tips h2 { color: #8c5808; font-size: 15px; margin-bottom: 7px; }
+    .tip { display: flex; align-items: flex-start; gap: 8px; color: #74613b; font-size: 12.5px; line-height: 1.85; }
+    .dot { width: 4px; height: 4px; margin-top: 10px; flex-shrink: 0; border-radius: 50%; background: #c69548; }
+    .tip-text { min-width: 0; overflow-wrap: anywhere; }
+    .footer { padding: 15px 28px; border-top: 1.5px solid #d5e8e3; background: linear-gradient(100deg, #eaf4f0, #f7f4ec 64%, #fdedee); display: flex; align-items: center; justify-content: space-between; gap: 15px; color: #5c7873; font-size: 12px; line-height: 1.7; }
+    .brand { color: #25524b; font-weight: 800; letter-spacing: .6px; }
+    .mini-seal { display: inline-block; margin-right: 7px; padding: 1px 6px; color: #fff; background: #c8464c; border-radius: 4px; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="canvas" id="container">
+    <div class="scroll">
+      <div class="brocade"></div>
+      <div class="hero">
+        <img class="art" src="<%= resBase %>ios-rank/maomao.jpg" alt="">
+        <div class="hero-content">
+          <div class="eyebrow"><span class="plaque">App Store · 使用手册</span><span class="seal">指令笺</span></div>
+          <h1><%= title %></h1>
+          <div class="subtitle"><%= subtitle %></div>
+        </div>
+      </div>
+      <div class="main">
+        <div class="groups">
+          <% sections.forEach(function(section, index) { %>
+          <div class="section">
+            <div class="section-title"><span class="number"><%= index + 1 %></span><h2><%= section.title %></h2></div>
+            <div class="commands">
+              <% section.items.forEach(function(item) { %>
+              <div class="command-row"><div class="command"><%= item.command %></div><div class="description"><%= item.description %></div></div>
+              <% }); %>
+            </div>
+          </div>
+          <% }); %>
+        </div>
+        <div class="options">
+          <div class="option-line"><div class="option-label">地区</div><div class="chips"><% countries.forEach(function(country) { %><span class="chip"><%= country %></span><% }); %></div></div>
+          <div class="option-line"><div class="option-label">分类</div><div class="chips"><% genres.forEach(function(genre) { %><span class="chip"><%= genre %></span><% }); %></div></div>
+        </div>
+        <div class="tips">
+          <h2>使用提示</h2>
+          <% tips.forEach(function(tip) { %><div class="tip"><span class="dot"></span><span class="tip-text"><%= tip %></span></div><% }); %>
+        </div>
+      </div>
+      <div class="footer"><div class="brand"><span class="mini-seal">薬屋</span>翠黛朱窗 · 应用芳名录</div><div>App Store 排名查询</div></div>
+    </div>
+  </div>
+</body>
+</html>

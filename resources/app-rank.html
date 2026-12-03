@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App Store 单应用排名</title>
+  <%
+    var resBase = (typeof _res_path !== 'undefined' && _res_path) ? _res_path : (typeof resourcePath !== 'undefined' ? resourcePath : '');
+  %>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      width: 1000px;
+      color: #162825;
+      background: #ecf3ef;
+      font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .canvas {
+      width: 1000px;
+      padding: 28px;
+      background:
+        radial-gradient(circle at 4% 4%, rgba(46,107,98,.16), transparent 40%),
+        radial-gradient(circle at 100% 100%, rgba(200,70,76,.12), transparent 44%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,.34) 0px, rgba(255,255,255,.34) 2px, transparent 2px, transparent 19px),
+        linear-gradient(150deg, #e5f1eb, #f6f3eb 62%, #f9ecec);
+    }
+    .scroll {
+      background: #fff;
+      border: 2px solid #fff;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(20,42,39,.1), 0 0 0 1.5px rgba(154,198,189,.7);
+    }
+    .brocade { height: 8px; background: linear-gradient(90deg, #25524b, #3b8277 35%, #e5b84b 58%, #d95b60 80%, #c8464c); }
+    .hero { position: relative; min-height: 284px; padding: 28px 30px 30px; background: linear-gradient(100deg, #f2f8f5, #fbfaf7 63%, #fff); }
+    .art { position: absolute; right: 0; top: 0; width: 252px; height: 100%; object-fit: cover; object-position: center 18%; opacity: .9; -webkit-mask-image: linear-gradient(90deg, transparent, #000 36%); mask-image: linear-gradient(90deg, transparent, #000 36%); }
+    .hero-content { position: relative; width: 660px; }
+    .eyebrow { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
+    .plaque { padding: 6px 14px; border-radius: 999px; background: #25524b; color: #fff; font-size: 14px; font-weight: 800; letter-spacing: 1px; }
+    .seal { padding: 4px 8px; border: 1.5px solid #a93238; border-radius: 5px; background: #c8464c; color: #fff; font-size: 12px; letter-spacing: 2px; font-weight: 800; }
+    .identity { display: flex; gap: 22px; align-items: flex-start; }
+    .icon-frame { position: relative; display: flex; align-items: center; justify-content: center; width: 112px; height: 112px; border: 3px solid #fff; border-radius: 27px; background: #e3f3ef; box-shadow: 0 5px 18px rgba(37,82,75,.16), 0 0 0 1px #bce0d9; flex-shrink: 0; overflow: hidden; }
+    .icon-placeholder { color: #3b8277; font-weight: 900; letter-spacing: 2px; font-size: 21px; }
+    .app-icon { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #e3f3ef; }
+    .identity-copy { min-width: 0; flex: 1; }
+    h1 { font-size: 39px; line-height: 1.28; letter-spacing: .2px; color: #1b3b36; overflow-wrap: anywhere; }
+    .app-id { margin-top: 10px; color: #5c7873; font-size: 15px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 15px; }
+    .tag { padding: 5px 10px; border-radius: 7px; background: #e3f3ef; border: 1px solid #bce0d9; font-size: 13px; color: #25524b; font-weight: 700; }
+    .tag.price { background: #fef4d6; border-color: #f1d88c; color: #8c5808; }
+    .main { padding: 24px 28px 26px; border-top: 1.5px solid #d8eae5; background: linear-gradient(180deg, #fbfcf9, #fff9f7); }
+    .section-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
+    .diamond { width: 8px; height: 8px; background: #c8464c; transform: rotate(45deg); }
+    .section-heading h2 { font-size: 16px; color: #25524b; letter-spacing: 1px; }
+    .section-heading .rule { flex: 1; height: 1px; background: #d5e8e3; }
+    .charts { display: grid; grid-template-columns: repeat(<%= charts.length > 1 ? 2 : 1 %>, minmax(0, 1fr)); gap: 16px; }
+    .rank-card { position: relative; min-width: 0; padding: 19px 22px 18px; border-radius: 18px; background: #fff; border: 1.5px solid #bddbd3; overflow: hidden; }
+    .rank-card:nth-child(2n) { border-color: #e9c8c4; background: linear-gradient(145deg, #fff, #fff8f5); }
+    .rank-card::after { position: absolute; right: -16px; bottom: -24px; width: 108px; height: 108px; content: ""; border: 17px solid rgba(59,130,119,.045); border-radius: 50%; pointer-events: none; }
+    .rank-label { font-size: 18px; color: #3c5753; font-weight: 800; overflow-wrap: anywhere; }
+    .rank-number { display: flex; align-items: baseline; gap: 5px; margin: 4px 0 2px; color: #25524b; line-height: 1.18; font-family: "Noto Sans CJK SC", sans-serif; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .rank-number .hash { font-size: 31px; font-weight: 700; color: #7aaba0; }
+    .rank-number .number { font-size: 88px; letter-spacing: -4px; }
+    .rank-number .unit { margin-left: 6px; font-size: 16px; font-weight: 700; letter-spacing: 2px; }
+    .rank-card:nth-child(2n) .rank-number { color: #a93238; }
+    .rank-card:nth-child(2n) .hash { color: #d49b99; }
+    .coverage { color: #5c7873; font-size: 13px; line-height: 1.6; }
+    .status { margin: 22px 0 14px; font-size: 31px; line-height: 1.3; color: #8c5808; font-weight: 900; }
+    .status.error { color: #a93238; }
+    .rank-message { min-height: 40px; font-size: 14px; line-height: 1.65; color: #5c7873; overflow-wrap: anywhere; }
+    .developer { display: flex; gap: 18px; margin-top: 17px; padding: 14px 16px; border-radius: 12px; border: 1px solid #e0ebe6; background: rgba(255,255,255,.8); font-size: 14px; line-height: 1.65; }
+    .developer-label { color: #5c7873; font-weight: 700; flex-shrink: 0; }
+    .developer-name { color: #25524b; overflow-wrap: anywhere; min-width: 0; }
+    .notes { margin-top: 15px; padding: 12px 15px; background: #fef4d6; border: 1px solid #f1dfa8; border-radius: 10px; color: #8c5808; font-size: 13px; line-height: 1.75; overflow-wrap: anywhere; }
+    .footer { padding: 16px 28px 18px; border-top: 1.5px solid #d5e8e3; background: linear-gradient(100deg, #eaf4f0, #f7f4ec 64%, #fdedee); }
+    .footer-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { color: #25524b; font-size: 13px; font-weight: 800; letter-spacing: 1px; }
+    .mini-seal { display: inline-block; margin-right: 7px; padding: 2px 6px; color: #fff; background: #c8464c; border-radius: 4px; font-size: 11px; letter-spacing: 1px; }
+    .revenue { color: #5c7873; font-size: 12px; }
+    .source { margin-top: 9px; color: #5c7873; font-size: 11px; line-height: 1.75; overflow-wrap: anywhere; }
+    .time { color: #5c7873; font-size: 11px; line-height: 1.75; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="canvas" id="container">
+    <div class="scroll">
+      <div class="brocade"></div>
+      <div class="hero">
+        <img class="art" src="<%= resBase %>ios-rank/maomao.jpg" alt="">
+        <div class="hero-content">
+          <div class="eyebrow"><span class="plaque">App Store · 单应用查询</span><span class="seal">席次笺</span></div>
+          <div class="identity">
+            <div class="icon-frame">
+              <span class="icon-placeholder">APP</span>
+              <% if (app.icon) { %><img class="app-icon" src="<%= app.icon %>" alt="" onerror="this.style.display='none'"><% } %>
+            </div>
+            <div class="identity-copy">
+              <h1><%= app.name %></h1>
+              <div class="app-id">AppID <%= app.id %></div>
+              <div class="tags"><span class="tag"><%= countryName %> · iPhone</span><span class="tag"><%= app.category %></span><span class="tag price">售价 · <%= app.price %></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="main">
+        <div class="section-heading"><span class="diamond"></span><h2><%= typeName %> · 当前席次</h2><span class="rule"></span></div>
+        <div class="charts">
+          <% charts.forEach(function(chart) { %>
+          <div class="rank-card">
+            <div class="rank-label"><%= chart.label %></div>
+            <% if (chart.status === 'ranked' && typeof chart.rank === 'number' && chart.rank > 0) { %>
+            <div class="rank-number"><span class="hash">#</span><span class="number"><%= chart.rank %></span><span class="unit">名</span></div>
+            <div class="coverage">已检索该榜单前 <%= chart.coverage %> 名</div>
+            <% } else { %>
+            <div class="status <%= chart.status === 'error' ? 'error' : '' %>"><%= chart.status === 'error' ? '暂不可用' : (chart.status === 'empty' ? '暂无数据' : '未收录') %></div>
+            <div class="rank-message"><%= chart.message %></div>
+            <% } %>
+          </div>
+          <% }); %>
+        </div>
+        <div class="developer"><span class="developer-label">开发商</span><span class="developer-name"><%= app.artist %></span></div>
+        <% if (notes && notes.length) { %><div class="notes"><% notes.forEach(function(note) { %><div><%= note %></div><% }); %></div><% } %>
+      </div>
+      <div class="footer">
+        <div class="footer-row"><div class="brand"><span class="mini-seal">薬屋</span>翠黛朱窗 · 应用芳名录</div><div class="revenue">Apple 未提供流水金额</div></div>
+        <div class="source">数据源 <%= source %> · 缓存最长 5 分钟</div>
+        <div class="time">查询时间 <%= time %></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

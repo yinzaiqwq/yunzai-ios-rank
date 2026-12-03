@@ -43,7 +43,7 @@
         }
       }
     }
-    var resBase = _res_path;
+    var resBase = (typeof _res_path !== 'undefined' && _res_path) ? _res_path : (typeof resourcePath !== 'undefined' ? resourcePath : '');
   %>
   <style>
     :root {
@@ -1095,10 +1095,10 @@
           <% } %>
 
           <div class="table-header">
-            <div class="th-rank">总榜</div>
+            <div class="th-rank"><%= typeof rankLabel !== 'undefined' ? rankLabel : '排名' %></div>
             <div class="th-app">应用</div>
             <div class="th-cat">分类</div>
-            <div class="th-sub">类目排名</div>
+            <div class="th-sub">类目</div>
             <div class="th-change">变化</div>
           </div>
 
@@ -1156,7 +1156,7 @@
               <span class="cat-pill <%= isGame ? 'cat-game' : 'cat-app' %>"><%= app.category %></span>
             </div>
 
-            <div class="sub-cell"><%= app.subRank %></div>
+            <div class="sub-cell"><%= app.subRank || '—' %></div>
 
             <div class="change-cell">
               <span class="change-pill <%= app.changeClass %>">
@@ -1187,7 +1187,7 @@
           <span class="footer-seal">薬屋</span>
           <span>翠黛朱窗 · App Store 华裳芳名录</span>
         </div>
-        <div class="footer-meta">数据源 Apple iTunes RSS Feed · 生成时间 <%= time %></div>
+        <div class="footer-meta">数据源 <%= typeof source !== 'undefined' ? source : 'Apple iTunes' %> · 缓存最长 5 分钟 · 生成时间 <%= time %></div>
       </div>
     </div>
   </div>
